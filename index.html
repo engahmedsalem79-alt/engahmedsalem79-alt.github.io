@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Routine Site Check</title>
-<meta name="claude:search" content="A mobile inspection form for a data center routine site check. A technician picks the site and class, marks each of eleven systems Normal, Abnormal, Not checked or N/A, adds readings and a signature, then saves a formatted PDF report. Similar to a field-service checklist or digital patrol log.">
+<meta name="claude:search" content="A mobile inspection form for a data center routine site check. A technician picks the site and class, marks each of eleven systems Normal, Abnormal, Not checked or N/A, adds readings, three site photos and a signature, then saves a formatted PDF report. Similar to a field-service checklist or digital patrol log.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -104,6 +104,23 @@ input:focus,textarea:focus,button:focus-visible{outline:3px solid var(--sky);out
 </style>
 <section id="list" aria-label="Inspection checks"></section>
 
+<style>
+.phs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.slot{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;aspect-ratio:3/4;border:2px dashed var(--line);border-radius:14px;background:var(--soft);cursor:pointer;overflow:hidden;text-align:center;padding:8px}
+.slot b{font-size:14px;line-height:1.2}.slot small{font-size:12.5px;color:#2f7fc0;font-weight:700}
+.slot svg{width:30px;height:30px;color:var(--mute)}
+.slot.has{border-style:solid;border-color:var(--ok);padding:0}
+.slot img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.slot .cap{position:absolute;left:0;right:0;bottom:0;background:rgb(10 37 64/.82);color:#fff;font-size:12.5px;font-weight:700;padding:6px 4px}
+.slot .rmv{position:absolute;top:6px;right:6px;width:32px;height:32px;border-radius:50%;border:0;background:var(--ab);color:#fff;font-size:18px;line-height:1;cursor:pointer;z-index:2}
+@media(max-width:380px){.phs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<section class="card">
+  <h2>Site photos</h2>
+  <p style="margin:0 0 12px;color:var(--mute);font-size:14.5px">Tap a box to take a photo. All three are added to the PDF report.</p>
+  <div class="phs" id="phs"></div>
+</section>
+
 <section class="card" id="escs">
   <h2>Escalation and follow-up <span id="escreq" class="ov ab" hidden>Required</span></h2>
   <p style="margin:0 0 10px;color:var(--mute);font-size:14.5px">Notify the NOC and site duty lead immediately of abnormalities. Record the location, equipment ID, condition and ticket reference.</p>
@@ -198,6 +215,17 @@ ${it.x?`<div class="xr">${it.x.map(f=>`<label class="xf"><span>${f.l}</span><spa
 <textarea class="rm" rows="2" placeholder="Readings / remarks / ticket"></textarea>
 <div class="err" hidden></div></article>`).join('');
 
+const PH=[{k:'gen',l:'General view'},{k:'pwr',l:'Power room'},{k:'gnr',l:'Generator room'}];
+let P=LS.get('dcsc.photos',{})||{};
+const CAM='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
+function renderPh(){$('#phs').innerHTML=PH.map(p=>P[p.k]?`<label class="slot has" data-p="${p.k}"><img alt="${p.l}" src="${P[p.k].d}"><span class="cap">${p.l}</span><button type="button" class="rmv" data-rm="${p.k}" aria-label="Remove ${p.l} photo">×</button><input type="file" accept="image/*" capture="environment" hidden></label>`
+ :`<label class="slot" data-p="${p.k}">${CAM}<b>${p.l}</b><small>Take photo</small><input type="file" accept="image/*" capture="environment" hidden></label>`).join('')}
+const saveP=()=>{if(!LS.set('dcsc.photos',P))try{localStorage.removeItem('dcsc.photos')}catch(e){}};
+function shrink(f){return new Promise((res,rej)=>{const u=URL.createObjectURL(f),im=new Image();im.onload=()=>{const m=1400,r=Math.min(1,m/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*r);c.height=Math.round(im.height*r);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);res({d:c.toDataURL('image/jpeg',.7),w:c.width,h:c.height})};im.onerror=()=>{URL.revokeObjectURL(u);rej()};im.src=u})}
+$('#phs').addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(!b)return;e.preventDefault();delete P[b.dataset.rm];saveP();renderPh()});
+$('#phs').addEventListener('change',async e=>{if(e.target.type!=='file'||!e.target.files[0])return;const k=e.target.closest('[data-p]').dataset.p;
+ try{P[k]=await shrink(e.target.files[0]);saveP();renderPh()}catch(err){toast('Could not read that photo')}});
+
 function syncItem(i){const el=$('#it'+i),v=S.items[i];
  el.className='it'+(v.s?' s-'+v.s:'');
  el.querySelectorAll('.sb').forEach(b=>b.setAttribute('aria-checked',b.dataset.k===v.s));
@@ -208,7 +236,7 @@ function progress(){const done=S.items.filter(x=>x.s).length;$('#cnt').textConte
 function fill(){$('#f-site').value=S.site;$('#f-dt').value=S.dt;$('#f-by').value=S.by;
  $$('#f-cls button').forEach(b=>b.setAttribute('aria-checked',b.dataset.c===S.cls));
  ITEMS.forEach((it,i)=>{const el=$('#it'+i);el.querySelector('.rm').value=S.items[i].r;el.querySelectorAll('[data-x]').forEach(x=>x.value=S.items[i].x[x.dataset.x]||'');el.querySelector('.err').hidden=true;syncItem(i)});
- $$('[data-e]').forEach(e=>e.value=S.esc[e.dataset.e]||'');$$('.bad').forEach(e=>e.classList.remove('bad'));loadSig();progress()}
+ $$('[data-e]').forEach(e=>e.value=S.esc[e.dataset.e]||'');$$('.bad').forEach(e=>e.classList.remove('bad'));loadSig();renderPh();progress()}
 
 $('#list').addEventListener('click',e=>{const it=e.target.closest('.it');if(!it)return;const i=+it.dataset.i;
  const b=e.target.closest('.sb');if(b){S.items[i].s=b.dataset.k;it.querySelector('.err').hidden=true;syncItem(i);progress();save();return}});
@@ -252,7 +280,7 @@ function remark(v,i){const p=[];const x=v.x||{};
  if(i===3&&x.fuel)p.push(`Fuel level: ${x.fuel}%`);
  if(i===5&&(x.t||x.rh))p.push([x.t?`Temp: ${x.t} °C`:'',x.rh?`RH: ${x.rh}%`:''].filter(Boolean).join('  ·  '));
  if(v.r&&v.r.trim())p.push(v.r.trim());return p.join('\n')}
-function buildPDF(s){
+function buildPDF(s,ph){
  const{jsPDF}=window.jspdf,doc=new jsPDF({orientation:'landscape',unit:'mm',format:'a4'}),W=297,H=210,M=12,NAVY=[10,37,64];
  doc.setFillColor(...NAVY);doc.rect(0,0,W,24,'F');
  doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(17);doc.text('Data Center Routine Site Check',M,11.5);
@@ -284,6 +312,12 @@ function buildPDF(s){
  if(s.sig)try{doc.addImage(s.sig,'PNG',sx+(70-sw)/2,y,sw,sw/(s.sigR||4))}catch(err){}
  doc.setFontSize(7.5);doc.setTextColor(90,106,125);doc.text('Signature  ·  '+(s.by||''),sx+3,y+21.5);
  doc.setFontSize(7.8);doc.text('Notify the NOC and site duty lead immediately of abnormalities. Record the location, equipment ID, condition and ticket reference.',M,y+21.5);
+ if(ph&&PH.some(p=>ph[p.k])){doc.addPage();doc.setFillColor(...NAVY);doc.rect(0,0,W,16,'F');doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(13);doc.text('Site photos',M,10.5);
+  doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(201,216,232);doc.text(`${s.site}  ·  ${fmtDT(s.dt)}  ·  Report ${s.id}`,W-M,10.5,{align:'right'});
+  const cw=(W-2*M-12)/3,ch=150;PH.forEach((p,k)=>{const x=M+k*(cw+6),y=24;doc.setDrawColor(215,223,233);doc.setFillColor(245,248,251);doc.roundedRect(x,y,cw,ch,2,2,'FD');
+   const im=ph[p.k];if(im){const r=Math.min((cw-4)/im.w,(ch-4)/im.h),iw=im.w*r,ih=im.h*r;doc.addImage(im.d,'JPEG',x+(cw-iw)/2,y+(ch-ih)/2,iw,ih)}
+   else{doc.setTextColor(140,150,165);doc.setFontSize(10);doc.text('No photo attached',x+cw/2,y+ch/2,{align:'center'})}
+   doc.setFont('helvetica','bold');doc.setFontSize(10.5);doc.setTextColor(...NAVY);doc.text(p.l,x,y+ch+7);doc.setFont('helvetica','normal')})}
  const n=doc.getNumberOfPages();for(let p=1;p<=n;p++){doc.setPage(p);doc.setFont('helvetica','normal');doc.setFontSize(7);doc.setTextColor(130,140,155);
   doc.text(`Routine site check  ·  ${s.site}  ·  ${fmtDT(s.dt)}`,M,H-6);doc.text(`${s.id}   ·   Page ${p} of ${n}`,W-M,H-6,{align:'right'})}
  return doc.output('blob')}
@@ -303,13 +337,13 @@ async function submit(share){
  const bad=validate();if(bad.length){bad[0].scrollIntoView({behavior:'smooth',block:'center'});toast(`${bad.length} item${bad.length>1?'s':''} need attention`);return}
  if(!window.jspdf||!window.jspdf.jsPDF){toast('PDF engine still loading — check your connection and try again');return}
  const s={...S,sub:nowLocal()};s.id=reportId(s);
- let blob;try{blob=buildPDF(s)}catch(e){toast('Could not build the PDF');return}
+ let blob;try{blob=buildPDF(s,P)}catch(e){toast('Could not build the PDF');return}
  const name=`Site_Check_${s.id}.pdf`;await deliver(blob,name,share);
  const h=LS.get('dcsc.hist',[]).filter(x=>x.s.id!==s.id);h.unshift({s});LS.set('dcsc.hist',h.slice(0,15));
  LS.set('dcsc.last',{site:S.site,cls:S.cls,by:S.by});renderHist()}
 $('#gen').addEventListener('click',()=>submit(false));
 $('#shr').addEventListener('click',()=>submit(true));
-$('#newc').addEventListener('click',()=>{S=blank(S);S.sig='';save();fill();window.scrollTo({top:0,behavior:'smooth'});toast('New round started')});
+$('#newc').addEventListener('click',()=>{S=blank(S);S.sig='';P={};saveP();save();fill();window.scrollTo({top:0,behavior:'smooth'});toast('New round started')});
 
 function renderHist(){const h=LS.get('dcsc.hist',[]);
  $('#sites').innerHTML=[...new Set(h.map(x=>x.s.site))].map(v=>`<option value="${esc(v)}">`).join('');
