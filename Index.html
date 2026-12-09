@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Routine Site Check</title>
+<meta name="claude:search" content="A mobile inspection form for a data center routine site check. A technician picks the site and class, marks each of eleven systems Normal, Abnormal, Not checked or N/A, adds readings and a signature, then saves a formatted PDF report. Similar to a field-service checklist or digital patrol log.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, clinical field instrument for operations staff.
+   IDEA: the paper patrol sheet, turned into a phone form that prints itself back to paper.
+   PICTURE: the working checklist itself — eleven status cards with big tap targets.
+   COLOUR and TYPE: deep sea #0a2540 band, sky #8fd3ff, signal pink for abnormal; Hanken Grotesk.
+   LAYOUT: one calm column, sticky progress bar, sticky generate button. */
+:root{color-scheme:light dark;--bg:light-dark(#eef2f7,#08131f);--card:light-dark(#fff,#102030);--ink:light-dark(#0f1b2a,#e8eef5);--mute:light-dark(#5a6a7d,#9fb0c3);--line:light-dark(#d7dfe9,#22364b);--navy:#0a2540;--sky:#8fd3ff;--ok:#1f9d55;--ab:#e0365c;--nc:#d99a00;--na:#6b7785;--soft:light-dark(#f5f8fb,#0c1a28)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+button,input,textarea{font:inherit;color:inherit}
+input,textarea{width:100%;font-size:16px;padding:11px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--soft);min-height:46px}
+input:focus,textarea:focus,button:focus-visible{outline:3px solid var(--sky);outline-offset:1px;border-color:#3b8fd0}
+.wrap{max-width:760px;margin:0 auto;padding:0 14px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{background:var(--navy);color:#fff;padding:calc(18px + env(safe-area-inset-top)) 0 22px}
+.top h1{margin:4px 0 6px;font-size:clamp(28px,7vw,40px);line-height:1.05;font-weight:800;text-wrap:balance}
+.top p{margin:0;color:#c9d8e8;font-size:15px}
+</style>
+<header class="top"><div class="wrap">
+  <h1>Routine site check</h1>
+  <p>Class A every 2 hours. Class B and C every 6 hours. One report per site per round.</p>
+</div></header>
+
+<style>
+.bar{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);box-shadow:0 4px 14px rgb(0 0 0/.06)}
+.bar .wrap{display:flex;align-items:center;gap:10px;padding-block:9px;flex-wrap:wrap}
+.meter{flex:1 1 140px;height:8px;border-radius:9px;background:var(--line);overflow:hidden}
+.meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,#3b8fd0,var(--sky));transition:width .3s}
+.cnt{font-weight:700;font-size:14px;white-space:nowrap}
+.ov{font-size:13px;font-weight:700;padding:5px 10px;border-radius:99px;background:var(--soft);white-space:nowrap}
+.ov.ok{background:var(--ok);color:#fff}.ov.ab{background:var(--ab);color:#fff}.ov.nc{background:var(--nc);color:#1b1300}.ov.na{background:var(--na);color:#fff}
+.link{background:none;border:0;color:#2f7fc0;font-weight:700;font-size:14px;padding:8px 4px;min-height:44px;cursor:pointer}
+</style>
+<div class="bar"><div class="wrap">
+  <span class="cnt" id="cnt">0 / 11 checked</span>
+  <span class="meter"><i id="mtr"></i></span>
+  <span class="ov" id="ov">In progress</span>
+  <button class="link" id="allok" type="button">Set remaining to Normal</button>
+</div></div>
+
+<style>
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:14px 0}
+.card h2{margin:0 0 10px;font-size:19px}
+.meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.meta label,.lbl{display:block;font-size:14px;font-weight:600;color:var(--mute)}
+.meta label input{margin-top:5px;color:var(--ink);font-weight:500}
+.full{grid-column:1/-1}
+.cls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:5px}
+.cls button{border:1.5px solid var(--line);background:var(--soft);border-radius:10px;min-height:52px;cursor:pointer;line-height:1.15}
+.cls button b{display:block;font-size:18px}.cls button span{font-size:12px;color:var(--mute)}
+.cls button[aria-checked=true]{background:var(--navy);border-color:var(--navy);color:#fff}.cls button[aria-checked=true] span{color:var(--sky)}
+@media(max-width:600px){.meta{grid-template-columns:minmax(0,1fr)}}
+.bad{border-color:var(--ab)!important}
+</style>
+<main class="wrap">
+<section class="card">
+  <h2>Round details</h2>
+  <div class="meta">
+    <label>Site<input id="f-site" list="sites" autocomplete="off" placeholder="e.g. MLQA"></label>
+    <datalist id="sites"></datalist>
+    <label>Date / time (local)<input id="f-dt" type="datetime-local"></label>
+    <div class="full"><span class="lbl">Site class</span>
+      <div class="cls" id="f-cls" role="radiogroup" aria-label="Site class">
+        <button type="button" data-c="A" role="radio" aria-checked="false"><b>A</b><span>Every 2 h</span></button>
+        <button type="button" data-c="B" role="radio" aria-checked="false"><b>B</b><span>Every 6 h</span></button>
+        <button type="button" data-c="C" role="radio" aria-checked="false"><b>C</b><span>Every 6 h</span></button>
+      </div></div>
+    <label class="full">Checked by<input id="f-by" autocomplete="name" placeholder="Full name"></label>
+  </div>
+</section>
+
+<style>
+.it{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--line);border-radius:16px;padding:14px;margin:12px 0;transition:border-color .2s}
+.it.s-ok{border-left-color:var(--ok)}.it.s-ab{border-left-color:var(--ab)}.it.s-nc{border-left-color:var(--nc)}.it.s-na{border-left-color:var(--na)}
+.ih{display:flex;gap:12px}
+.no{flex:none;width:32px;height:32px;border-radius:9px;background:var(--navy);color:#fff;font-weight:800;display:grid;place-items:center;font-size:15px}
+.ih h3{margin:2px 0 2px;font-size:17px;line-height:1.25}.ih p{margin:0;color:var(--mute);font-size:14.5px}
+.seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:12px 0 10px}
+.sb{border:1.5px solid var(--line);background:var(--soft);border-radius:10px;min-height:46px;font-size:13.5px;font-weight:700;cursor:pointer;padding:4px;line-height:1.1}
+.sb[aria-checked=true].ok{background:var(--ok);border-color:var(--ok);color:#fff}
+.sb[aria-checked=true].ab{background:var(--ab);border-color:var(--ab);color:#fff}
+.sb[aria-checked=true].nc{background:var(--nc);border-color:var(--nc);color:#1b1300}
+.sb[aria-checked=true].na{background:var(--na);border-color:var(--na);color:#fff}
+.xr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:8px}
+.xf span:first-child{font-size:13px;font-weight:600;color:var(--mute)}
+.iw{position:relative;display:block}.iw input{padding-right:44px}.iw em{position:absolute;right:12px;top:50%;translate:0 -50%;font-style:normal;color:var(--mute);font-size:14px}
+.rm{resize:vertical}
+.err{color:var(--ab);font-size:14px;font-weight:600;margin-top:8px}
+@media(max-width:420px){.seg{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<section id="list" aria-label="Inspection checks"></section>
+
+<section class="card" id="escs">
+  <h2>Escalation and follow-up <span id="escreq" class="ov ab" hidden>Required</span></h2>
+  <p style="margin:0 0 10px;color:var(--mute);font-size:14.5px">Notify the NOC and site duty lead immediately of abnormalities. Record the location, equipment ID, condition and ticket reference.</p>
+  <div class="meta">
+    <label>Escalated to<input data-e="to" placeholder="NOC / duty lead"></label>
+    <label>Time<input data-e="time" type="time"></label>
+    <label class="full">Follow-up / ticket reference<textarea data-e="fu" rows="2" style="margin-top:5px"></textarea></label>
+  </div>
+</section>
+
+<style>
+.sigw{position:relative;border:1.5px solid var(--line);border-radius:12px;background:#fff;overflow:hidden}
+#sig{display:block;width:100%;height:150px;touch-action:none;cursor:crosshair}
+.sigw span{position:absolute;left:14px;bottom:30px;right:14px;border-top:1px dashed #b8c4d2;pointer-events:none}
+.sigw em{position:absolute;left:14px;bottom:8px;font-style:normal;color:#8796a8;font-size:12px;pointer-events:none}
+.sigh{display:flex;justify-content:space-between;align-items:center}
+</style>
+<section class="card">
+  <div class="sigh"><h2>Signature</h2><button class="link" id="sigclr" type="button">Clear</button></div>
+  <div class="sigw" id="sigw"><canvas id="sig" aria-label="Sign here"></canvas><span></span><em>Sign with your finger</em></div>
+</section>
+
+<style>
+.hist li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line);font-size:14.5px}
+.hist li:first-child{border-top:0}.hist ul{list-style:none;margin:0;padding:0}
+.hist small{display:block;color:var(--mute)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
+.empty{color:var(--mute);font-size:14.5px;margin:0}
+</style>
+<section class="card hist">
+  <h2>Reports saved on this phone</h2>
+  <ul id="hist"></ul>
+</section>
+</main>
+
+<style>
+.go{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--card);border-top:1px solid var(--line);padding:10px 14px calc(10px + env(safe-area-inset-bottom))}
+.go .wrap{display:flex;gap:8px;padding:0}
+@media(max-width:420px){.btn{font-size:15px}.btn.alt{padding:0 11px}}
+.btn{flex:1;min-height:52px;border:0;border-radius:12px;background:var(--navy);color:#fff;font-weight:800;font-size:16.5px;cursor:pointer}
+.btn.alt{flex:0 0 auto;padding:0 16px;background:var(--soft);color:var(--ink);border:1.5px solid var(--line);font-weight:700}
+.btn.sh{background:#1f7a4d}
+:root[data-theme=dark] .btn:not(.alt):not(.sh){background:#1d5f99}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .btn:not(.alt):not(.sh){background:#1d5f99}}
+.toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));translate:-50% 0;background:#0f1b2a;color:#fff;padding:11px 16px;border-radius:12px;font-weight:600;font-size:14.5px;max-width:92vw;opacity:0;pointer-events:none;transition:opacity .25s;z-index:9}
+.toast.on{opacity:1}
+</style>
+<div class="go"><div class="wrap">
+  <button class="btn alt" id="newc" type="button">New check</button>
+  <button class="btn" id="gen" type="button">Save PDF</button>
+  <button class="btn sh" id="shr" type="button">Share PDF</button>
+</div></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<script>
+{
+const ITEMS=[
+ {a:'BMS / NOC alarms',c:'Review active and new alarms since the previous round. Record open incidents or tickets.'},
+ {a:'Utility and switchgear',c:'Check supply and breaker indications against the expected configuration. Note alarms, unusual noise, odor or visible damage.'},
+ {a:'UPS, batteries and rectifiers',c:'Check operating mode, load and alarms. Flag unexpected bypass, battery discharge or loss of redundancy.'},
+ {a:'Generators, ATS and fuel',c:'Check generator and ATS indications against expected states. Record fuel level and note visible leaks.',x:[{k:'fuel',l:'Fuel level',u:'%',p:'e.g. 85'}]},
+ {a:'Cooling systems',c:'Verify duty and standby status. Review chiller, pump, CRAH and CRAC alarms where applicable.'},
+ {a:'IT room environment',c:'Record temperature (°C) and relative humidity (%RH) at designated points. Flag readings outside approved limits and reported hot spots.',x:[{k:'t',l:'Temperature',u:'°C',p:'e.g. 22.5'},{k:'rh',l:'Humidity',u:'%RH',p:'e.g. 45'}]},
+ {a:'Water and leak detection',c:'Check the leak detection panel and look for water, condensation or pooling along the route.'},
+ {a:'Fire detection and suppression',c:'Check fire alarm, VESDA and suppression panels for alarms, faults, supervisory signals or isolations.'},
+ {a:'Security and access',c:'Verify controlled doors are secure. Check access control faults, forced-door alarms and reported CCTV outages.'},
+ {a:'Housekeeping and emergency access',c:'Check that aisles, exits and equipment access routes are clear. Report obstructions and trip hazards.'},
+ {a:'Ongoing work and impairments',c:'Verify ongoing work against the approved permit or TCN. Record equipment out of service and any effect on redundancy.'}];
+const K=['ok','ab','nc','na'],LBL={ok:'Normal',ab:'Abnormal',nc:'Not checked',na:'N/A'};
+const OV={ok:'No abnormalities observed',ab:'Abnormal findings',nc:'Checks pending',na:'No applicable checks'};
+const RGB={ok:[31,157,85],ab:[224,54,92],nc:[217,154,0],na:[107,119,133]},SOFT={ok:[226,244,233],ab:[252,228,234],nc:[252,242,214],na:[234,237,241]};
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
+const pad=n=>String(n).padStart(2,'0');
+const nowLocal=()=>{const d=new Date();return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`};
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const fmtDT=v=>{const m=/^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)/.exec(v||'');return m?`${+m[3]} ${MON[m[2]-1]} ${m[1]}, ${m[4]}:${m[5]}`:''};
+const blank=k=>({site:k?.site||'',dt:nowLocal(),cls:k?.cls||'',by:k?.by||'',items:ITEMS.map(()=>({s:'',r:'',x:{}})),esc:{to:'',time:'',fu:''},sig:'',sigR:4});
+let S=LS.get('dcsc.draft',null)||blank(LS.get('dcsc.last',null));
+if(!S.items||S.items.length!==ITEMS.length)S=blank(S);
+const save=()=>LS.set('dcsc.draft',S);
+const toast=(m)=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),3200)};
+const overall=s=>{const v=s.items.map(i=>i.s);if(v.includes('ab'))return'ab';if(v.includes('nc')||v.includes(''))return'nc';if(v.every(x=>x==='na'))return'na';return'ok'};
+
+$('#list').innerHTML=ITEMS.map((it,i)=>`<article class="it" id="it${i}" data-i="${i}">
+<div class="ih"><span class="no">${i+1}</span><div><h3>${it.a}</h3><p>${it.c}</p></div></div>
+<div class="seg" role="radiogroup" aria-label="Status for ${it.a}">${K.map(k=>`<button type="button" class="sb ${k}" data-k="${k}" role="radio" aria-checked="false">${LBL[k]}</button>`).join('')}</div>
+${it.x?`<div class="xr">${it.x.map(f=>`<label class="xf"><span>${f.l}</span><span class="iw"><input inputmode="decimal" data-x="${f.k}" placeholder="${f.p}"><em>${f.u}</em></span></label>`).join('')}</div>`:''}
+<textarea class="rm" rows="2" placeholder="Readings / remarks / ticket"></textarea>
+<div class="err" hidden></div></article>`).join('');
+
+function syncItem(i){const el=$('#it'+i),v=S.items[i];
+ el.className='it'+(v.s?' s-'+v.s:'');
+ el.querySelectorAll('.sb').forEach(b=>b.setAttribute('aria-checked',b.dataset.k===v.s));
+ el.querySelector('.rm').placeholder=(v.s==='ab'||v.s==='nc')?(v.s==='ab'?'Required: location, equipment ID, condition, ticket':'Required: reason not checked'):'Readings / remarks / ticket';}
+function progress(){const done=S.items.filter(x=>x.s).length;$('#cnt').textContent=`${done} / 11 checked`;$('#mtr').style.width=(done/11*100)+'%';
+ const o=$('#ov');if(done<11&&!S.items.some(x=>x.s==='ab')){o.className='ov';o.textContent='In progress'}else{const k=overall(S);o.className='ov '+k;o.textContent=OV[k]}
+ $('#escreq').hidden=!S.items.some(x=>x.s==='ab');$('#allok').hidden=done===11}
+function fill(){$('#f-site').value=S.site;$('#f-dt').value=S.dt;$('#f-by').value=S.by;
+ $$('#f-cls button').forEach(b=>b.setAttribute('aria-checked',b.dataset.c===S.cls));
+ ITEMS.forEach((it,i)=>{const el=$('#it'+i);el.querySelector('.rm').value=S.items[i].r;el.querySelectorAll('[data-x]').forEach(x=>x.value=S.items[i].x[x.dataset.x]||'');el.querySelector('.err').hidden=true;syncItem(i)});
+ $$('[data-e]').forEach(e=>e.value=S.esc[e.dataset.e]||'');$$('.bad').forEach(e=>e.classList.remove('bad'));loadSig();progress()}
+
+$('#list').addEventListener('click',e=>{const it=e.target.closest('.it');if(!it)return;const i=+it.dataset.i;
+ const b=e.target.closest('.sb');if(b){S.items[i].s=b.dataset.k;it.querySelector('.err').hidden=true;syncItem(i);progress();save();return}});
+$('#list').addEventListener('input',e=>{const it=e.target.closest('.it');if(!it)return;const i=+it.dataset.i;
+ if(e.target.classList.contains('rm'))S.items[i].r=e.target.value;else if(e.target.dataset.x)S.items[i].x[e.target.dataset.x]=e.target.value;
+ e.target.classList.remove('bad');save()});
+
+$('#f-site').addEventListener('input',e=>{S.site=e.target.value;e.target.classList.remove('bad');save()});
+$('#f-dt').addEventListener('input',e=>{S.dt=e.target.value;e.target.classList.remove('bad');save()});
+$('#f-by').addEventListener('input',e=>{S.by=e.target.value;e.target.classList.remove('bad');save()});
+$('#f-cls').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.cls=b.dataset.c;$('#f-cls').classList.remove('bad');fill.cls();save()});
+fill.cls=()=>$$('#f-cls button').forEach(b=>b.setAttribute('aria-checked',b.dataset.c===S.cls));
+$$('[data-e]').forEach(e=>e.addEventListener('input',()=>{S.esc[e.dataset.e]=e.value;e.classList.remove('bad');save()}));
+$('#allok').addEventListener('click',()=>{S.items.forEach((x,i)=>{if(!x.s){x.s='ok';syncItem(i)}});progress();save();toast('Remaining checks set to Normal')});
+
+/* signature */
+const cv=$('#sig'),cx=cv.getContext('2d');let drawing=false,inked=false;
+function sizeSig(){const r=cv.getBoundingClientRect(),d=window.devicePixelRatio||1;cv.width=r.width*d;cv.height=r.height*d;cx.setTransform(d,0,0,d,0,0);cx.lineWidth=2.4;cx.lineCap='round';cx.lineJoin='round';cx.strokeStyle='#0a2540';S.sigR=r.width/r.height}
+function loadSig(){sizeSig();inked=!!S.sig;if(S.sig){const im=new Image(),r=cv.getBoundingClientRect();im.onload=()=>cx.drawImage(im,0,0,r.width,r.height);im.src=S.sig}}
+const pt=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+cv.addEventListener('pointerdown',e=>{drawing=true;cv.setPointerCapture(e.pointerId);const[x,y]=pt(e);cx.beginPath();cx.moveTo(x,y);cx.lineTo(x+.1,y+.1);cx.stroke()});
+cv.addEventListener('pointermove',e=>{if(!drawing)return;const[x,y]=pt(e);cx.lineTo(x,y);cx.stroke();inked=true});
+const endSig=()=>{if(!drawing)return;drawing=false;inked=true;S.sig=cv.toDataURL('image/png');$('#sigw').classList.remove('bad');save()};
+cv.addEventListener('pointerup',endSig);cv.addEventListener('pointercancel',endSig);
+$('#sigclr').addEventListener('click',()=>{S.sig='';inked=false;sizeSig();save()});
+let rw=window.innerWidth;const ro=new ResizeObserver(()=>{if(window.innerWidth!==rw){rw=window.innerWidth;loadSig()}});ro.observe(cv);
+
+/* validation */
+function validate(){const bad=[];const mark=(el,ok)=>{if(!ok){el.classList.add('bad');bad.push(el)}};
+ mark($('#f-site'),S.site.trim());mark($('#f-dt'),S.dt);if(!S.cls){$('#f-cls').classList.add('bad');bad.push($('#f-cls'))}mark($('#f-by'),S.by.trim());
+ S.items.forEach((v,i)=>{const el=$('#it'+i),er=el.querySelector('.err');let m='';
+  if(!v.s)m='Select a status.';else if((v.s==='ab'||v.s==='nc')&&!v.r.trim()){m=v.s==='ab'?'Describe the abnormality: location, equipment ID, condition, ticket.':'Record the reason this item was not checked.';el.querySelector('.rm').classList.add('bad')}
+  er.textContent=m;er.hidden=!m;if(m)bad.push(el)});
+ if(S.items.some(x=>x.s==='ab'))mark($('[data-e=to]'),S.esc.to.trim());
+ if(!S.sig){$('#sigw').classList.add('bad');bad.push($('#sigw'))}
+ return bad}
+
+/* PDF */
+function reportId(s){const code=(s.site||'SITE').toUpperCase().replace(/[^A-Z0-9]+/g,'').slice(0,10)||'SITE';return `${code}-${(s.dt||'').replace(/[-:]/g,'').replace('T','-')}`}
+function remark(v,i){const p=[];const x=v.x||{};
+ if(i===3&&x.fuel)p.push(`Fuel level: ${x.fuel}%`);
+ if(i===5&&(x.t||x.rh))p.push([x.t?`Temp: ${x.t} °C`:'',x.rh?`RH: ${x.rh}%`:''].filter(Boolean).join('  ·  '));
+ if(v.r&&v.r.trim())p.push(v.r.trim());return p.join('\n')}
+function buildPDF(s){
+ const{jsPDF}=window.jspdf,doc=new jsPDF({orientation:'landscape',unit:'mm',format:'a4'}),W=297,H=210,M=12,NAVY=[10,37,64];
+ doc.setFillColor(...NAVY);doc.rect(0,0,W,24,'F');
+ doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(17);doc.text('Data Center Routine Site Check',M,11.5);
+ doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.setTextColor(201,216,232);doc.text('Class A every 2 hours. Class B and C every 6 hours. One report per site per round.',M,18);
+ doc.setFontSize(8);doc.text('Report '+s.id,W-M,11.5,{align:'right'});doc.text('Submitted '+fmtDT(s.sub),W-M,17,{align:'right'});
+ const info=[['Site',s.site],['Date / time (local)',fmtDT(s.dt)],['Site class',s.cls?`Class ${s.cls}  (every ${s.cls==='A'?2:6} h)`:''],['Checked by',s.by]];
+ const bw=(W-2*M-9)/4;info.forEach(([l,v],k)=>{const x=M+k*(bw+3);doc.setDrawColor(215,223,233);doc.setFillColor(245,248,251);doc.roundedRect(x,28,bw,12.5,1.5,1.5,'FD');
+  doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(90,106,125);doc.text(l,x+3,32.3);doc.setFont('helvetica','bold');doc.setFontSize(11);doc.setTextColor(15,27,42);doc.text(String(v||'-'),x+3,38.2,{maxWidth:bw-6})});
+ const o=overall(s),c=s.items.reduce((a,v)=>(a[v.s]=(a[v.s]||0)+1,a),{});
+ doc.setFillColor(...RGB[o]);doc.roundedRect(M,44,78,7.5,1.5,1.5,'F');doc.setTextColor(255);doc.setFontSize(9.5);doc.text('Overall status: '+OV[o],M+3,49);
+ doc.setTextColor(60,72,88);doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.text(K.map(k=>`${LBL[k]} ${c[k]||0}`).join('     '),W-M,49,{align:'right'});
+ const items=s.items;
+ doc.autoTable({startY:54,margin:{left:M,right:M,bottom:14},head:[['#','Area / system','Inspection check','Normal','Abnormal','Not checked','N/A','Readings / remarks / ticket']],
+  body:ITEMS.map((it,i)=>[i+1,it.a,it.c,'','','','',remark(items[i],i)]),theme:'grid',
+  styles:{font:'helvetica',fontSize:7.4,cellPadding:1.25,valign:'middle',lineColor:[205,212,222],lineWidth:.2,textColor:[25,30,40]},
+  headStyles:{fillColor:[232,238,245],textColor:NAVY,fontStyle:'bold',fontSize:7.8},
+  columnStyles:{0:{cellWidth:7,halign:'center'},1:{cellWidth:36,fontStyle:'bold'},2:{cellWidth:80},3:{cellWidth:15},4:{cellWidth:17},5:{cellWidth:18},6:{cellWidth:12},7:{cellWidth:'auto'}},
+  didParseCell(d){if(d.column.index>=3&&d.column.index<=6){d.cell.styles.halign='center';if(d.section==='body'&&items[d.row.index].s===K[d.column.index-3])d.cell.styles.fillColor=SOFT[K[d.column.index-3]]}
+   if(d.section==='body'&&d.column.index===7&&(items[d.row.index].s==='ab'))d.cell.styles.textColor=[160,20,50]},
+  didDrawCell(d){if(d.section!=='body'||d.column.index<3||d.column.index>6)return;const k=K[d.column.index-3],cx=d.cell.x+d.cell.width/2,cy=d.cell.y+d.cell.height/2;
+   if(items[d.row.index].s===k){doc.setFillColor(...RGB[k]);doc.roundedRect(cx-2.2,cy-2.2,4.4,4.4,.6,.6,'F');doc.setDrawColor(255);doc.setLineWidth(.6);doc.line(cx-1.3,cy,cx-.3,cy+1.1);doc.line(cx-.3,cy+1.1,cx+1.5,cy-1.2)}
+   else{doc.setDrawColor(170,180,192);doc.setLineWidth(.25);doc.roundedRect(cx-2.2,cy-2.2,4.4,4.4,.6,.6,'S')}}});
+ let y=doc.lastAutoTable.finalY+4;if(y>H-38){doc.addPage();y=M+4}
+ doc.setFont('helvetica','bold');doc.setFontSize(9);doc.setTextColor(...NAVY);doc.text('Escalated to / time / follow-up',M,y+3);
+ doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.setTextColor(25,30,40);
+ const e1=[s.esc.to,s.esc.time?'at '+s.esc.time:''].filter(Boolean).join(' ')||(o==='ab'?'-':'Not required (no abnormalities)');
+ doc.text(doc.splitTextToSize([e1,s.esc.fu].filter(Boolean).join('\n'),170).slice(0,3),M,y+8);
+ const sw=Math.min(66,17*(s.sigR||4)),sx=W-M-70;doc.setDrawColor(215,223,233);doc.roundedRect(sx,y-1,70,24,1.5,1.5,'S');
+ if(s.sig)try{doc.addImage(s.sig,'PNG',sx+(70-sw)/2,y,sw,sw/(s.sigR||4))}catch(err){}
+ doc.setFontSize(7.5);doc.setTextColor(90,106,125);doc.text('Signature  ·  '+(s.by||''),sx+3,y+21.5);
+ doc.setFontSize(7.8);doc.text('Notify the NOC and site duty lead immediately of abnormalities. Record the location, equipment ID, condition and ticket reference.',M,y+21.5);
+ const n=doc.getNumberOfPages();for(let p=1;p<=n;p++){doc.setPage(p);doc.setFont('helvetica','normal');doc.setFontSize(7);doc.setTextColor(130,140,155);
+  doc.text(`Routine site check  ·  ${s.site}  ·  ${fmtDT(s.dt)}`,M,H-6);doc.text(`${s.id}   ·   Page ${p} of ${n}`,W-M,H-6,{align:'right'})}
+ return doc.output('blob')}
+
+const inArtifact=!!(window.claude&&window.claude.use);
+const dl=inArtifact?window.claude.use('downloads'):Promise.resolve(null);
+async function deliver(blob,name,share){
+ if(inArtifact){const d=await dl;if(!d){toast('Saving is not available in this view');return false}
+  try{await d.save({filename:name,data:blob});toast(share?'PDF ready — choose WhatsApp, Mail or Teams from the share sheet, or attach the saved file':'PDF saved: '+name);return true}
+  catch(e){toast(e&&e.code==='declined'?'Cancelled':e&&e.code==='host_unavailable'?'Open this page in a browser to save the PDF':'Could not save the PDF');return false}}
+ if(share){const f=new File([blob],name,{type:'application/pdf'});
+  if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:name,text:'Routine site check report '+name.replace(/^Site_Check_|\.pdf$/g,'')});toast('Report shared');return true}catch(e){if(e.name==='AbortError'){toast('Share cancelled');return false}}}
+  toast(window.isSecureContext?'This browser cannot share files — PDF saved to Downloads, attach it from there':'Sharing needs the app opened from its https link in Chrome — PDF saved to Downloads for now')}
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);if(!share)toast('PDF saved: '+name);return true}
+
+async function submit(share){
+ const bad=validate();if(bad.length){bad[0].scrollIntoView({behavior:'smooth',block:'center'});toast(`${bad.length} item${bad.length>1?'s':''} need attention`);return}
+ if(!window.jspdf||!window.jspdf.jsPDF){toast('PDF engine still loading — check your connection and try again');return}
+ const s={...S,sub:nowLocal()};s.id=reportId(s);
+ let blob;try{blob=buildPDF(s)}catch(e){toast('Could not build the PDF');return}
+ const name=`Site_Check_${s.id}.pdf`;await deliver(blob,name,share);
+ const h=LS.get('dcsc.hist',[]).filter(x=>x.s.id!==s.id);h.unshift({s});LS.set('dcsc.hist',h.slice(0,15));
+ LS.set('dcsc.last',{site:S.site,cls:S.cls,by:S.by});renderHist()}
+$('#gen').addEventListener('click',()=>submit(false));
+$('#shr').addEventListener('click',()=>submit(true));
+$('#newc').addEventListener('click',()=>{S=blank(S);S.sig='';save();fill();window.scrollTo({top:0,behavior:'smooth'});toast('New round started')});
+
+function renderHist(){const h=LS.get('dcsc.hist',[]);
+ $('#sites').innerHTML=[...new Set(h.map(x=>x.s.site))].map(v=>`<option value="${esc(v)}">`).join('');
+ $('#hist').innerHTML=h.length?h.map((x,k)=>{const o=overall(x.s);return `<li><div><span class="dot" style="background:var(--${o})"></span><b>${esc(x.s.site)}</b> · ${esc(fmtDT(x.s.dt))}<small>${esc(OV[o])} · ${esc(x.s.by)}</small></div><span><button class="link" type="button" data-h="${k}">Save</button> <button class="link" type="button" data-h="${k}" data-sh="1">Share</button></span></li>`}).join(''):'<p class="empty">Reports you save will be listed here so you can download them again.</p>'}
+$('#hist').addEventListener('click',async e=>{const b=e.target.closest('[data-h]');if(!b)return;const x=LS.get('dcsc.hist',[])[+b.dataset.h];if(!x||!window.jspdf)return;
+ await deliver(buildPDF(x.s),`Site_Check_${x.s.id}.pdf`,!!b.dataset.sh)});
+
+fill();renderHist();
+}
+</script>
+</body>
+</html>
